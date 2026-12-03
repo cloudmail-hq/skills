@@ -1,0 +1,82 @@
+name: Publish to the MCP Registry
+
+# Publishes server.json to the official MCP Registry
+# (https://registry.modelcontextprotocol.io). Glama, PulseMCP and other
+# directories import from there.
+#
+# To release a new entry: change "version" in server.json (keep it equal to
+# the cloudmail app release) and merge to main. A version that the registry
+# already has is skipped, because the registry never accepts a version twice.
+#
+# Auth is GitHub Actions OIDC: the registry grants the io.github.cloudmail-hq
+# namespace to workflows that run in a cloudmail-hq repository. No secret.
+
+on:
+  push:
+    branches: [main]
+    paths: [server.json]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC login to the registry
+  contents: read
+
+concurrency:
+  group: publish-mcp-registry
+  cancel-in-progress: false
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.21
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check whether this version is already published
+        id: check
+        run: |
+          set -euo pipefail
+          name="$(jq -r .name server.json)"
+          version="$(jq -r .version server.json)"
+          encoded="$(jq -rn --arg n "$name" '$n|@uri')"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.modelcontextprotocol.io/v0/servers/${encoded}/versions/${version}")"
+          if [ "$code" = "200" ]; then
+            echo "::notice::${name} ${version} is already in the registry; nothing to publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ "$code" = "404" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The registry answered HTTP ${code} for ${name} ${version}."
+            exit 1
+          fi
+
+      - name: Install cosign
+        if: steps.check.outputs.publish == 'true'
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Publish
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          ./mcp-publisher validate
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

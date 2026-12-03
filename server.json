@@ -3,12 +3,12 @@
   "name": "io.github.cloudmail-hq/cloudmail",
   "title": "cloudmail",
   "description": "Read, search, draft and send mail in your self-hosted cloudmail deployment, with held-send approval.",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "websiteUrl": "https://github.com/cloudmail-hq/cloudmail",
   "repository": {
     "url": "https://github.com/cloudmail-hq/cloudmail",
     "source": "github",
-    "id": "1449430214"
+    "id": "1471884204"
   },
   "remotes": [
     {
