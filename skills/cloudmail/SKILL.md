@@ -105,6 +105,11 @@ checks: `sh /path/to/skills/cloudmail/scripts/check-setup.sh`.
 
 - stdout is data. stderr holds commentary and, on failure, a JSON error
   envelope with `code`, `error`, `remediation` and `retryable`.
+- When you parse JSON, read stdout alone: `2>/dev/null`, or `2>err.txt` to
+  keep the error. `2>&1` puts lines such as "2 matches" or an update warning
+  into the JSON and the parse fails. `--quiet` drops the commentary.
+- If stderr says the CLI is older than the deployment, tell the user and offer
+  the update command it prints; an old CLI misses fixes.
 - Branch on the **exit code** and `code`, not on message text:
   [references/troubleshooting.md](references/troubleshooting.md) has the full
   table and the retry rules.

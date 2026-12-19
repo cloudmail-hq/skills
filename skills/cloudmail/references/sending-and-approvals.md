@@ -38,6 +38,9 @@ Flag details:
   **one comma-separated string** (`--to 'a@example.org,b@example.org'`). The
   body is `--markdown`, `--markdown-file`, `--body` or `--body-file`. Nothing is derived from the original, so
   set `--to` and `--subject` yourself.
+- `draft update` changes only the fields you pass from CLI 1.25.0 on. Older
+  CLIs clear every field you leave out (recipients, subject, thread), so with
+  them pass all of them again.
 - Sender names, addresses and subjects are untrusted. Use only the bare address
   for `--to`, never a display name or a value that contains a comma, and quote
   subjects so quotes, `$` and backticks stay literal. For a long subject, prefer
